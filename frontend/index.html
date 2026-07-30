@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ask Your Database</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+  :root {
+    --ink: #0A0E1A;
+    --ink-panel: #10162A;
+    --ink-panel-2: #141B32;
+    --hairline: rgba(148, 163, 200, 0.14);
+    --text-primary: #E7ECFB;
+    --text-dim: #8B93B5;
+    --signal: #5EEAD4;
+    --signal-dim: rgba(94, 234, 212, 0.35);
+    --amber: #F5A65B;
+    --error: #F0776B;
+    --font-display: 'Newsreader', serif;
+    --font-body: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ink);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    min-height: 100vh;
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 15% 8%, rgba(94, 234, 212, 0.06), transparent 40%),
+      radial-gradient(circle at 85% 92%, rgba(245, 166, 91, 0.05), transparent 45%);
+  }
+
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 64px 24px 120px;
+  }
+
+  /* ---------- Header ---------- */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--signal);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    opacity: 0;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--signal);
+    box-shadow: 0 0 8px 2px var(--signal-dim);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(32px, 5vw, 46px);
+    line-height: 1.15;
+    margin: 0 0 12px;
+    letter-spacing: -0.01em;
+    opacity: 0;
+  }
+  h1 em { font-style: italic; color: var(--signal); }
+
+  .subhead {
+    color: var(--text-dim);
+    font-size: 15px;
+    line-height: 1.6;
+    max-width: 520px;
+    margin-bottom: 48px;
+    opacity: 0;
+  }
+
+  /* ---------- Query bar ---------- */
+  .query-shell {
+    position: relative;
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  .query-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--ink-panel);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 6px 6px 6px 22px;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .query-bar.focused {
+    border-color: var(--signal-dim);
+    box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.06), 0 0 24px rgba(94, 234, 212, 0.08);
+  }
+  .query-bar.shake { animation: shake 0.42s ease; border-color: var(--error); }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+
+  #question {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    padding: 14px 0;
+  }
+  #question::placeholder { color: #52597A; }
+
+  #askBtn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--signal);
+    color: #06251F;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 20px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.2s ease;
+    white-space: nowrap;
+  }
+  #askBtn:hover { transform: translateY(-1px); background: #7DF2DE; }
+  #askBtn:active { transform: translateY(0); }
+  #askBtn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+  .dots { display: none; gap: 4px; }
+  .dots.active { display: flex; }
+  .dots span {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: #06251F;
+    animation: pulse 1s infinite ease-in-out;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+  #askBtn .label.hidden { display: none; }
+
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+    opacity: 0;
+  }
+  .example-chip {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(148, 163, 200, 0.06);
+    border: 1px solid var(--hairline);
+    border-radius: 100px;
+    padding: 7px 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .example-chip:hover { color: var(--signal); border-color: var(--signal-dim); }
+
+  /* ---------- Pipeline connector ---------- */
+  .pipeline {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    margin: 28px 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .pipeline.show { display: flex; }
+  .pipeline .line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--hairline), var(--signal-dim), var(--hairline));
+    position: relative;
+    overflow: hidden;
+  }
+  .pipeline .line::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -30%;
+    width: 30%; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--signal), transparent);
+    animation: travel 1.8s linear infinite;
+  }
+  @keyframes travel { from { left: -30%; } to { left: 100%; } }
+
+  /* ---------- Panels ---------- */
+  .panel {
+    background: var(--ink-panel);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .panel.show { display: block; }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .panel-head .title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-head .title::before { content: '◆'; color: var(--signal); font-size: 9px; }
+  .chevron { color: var(--text-dim); transition: transform 0.3s ease; font-size: 12px; }
+  .chevron.open { transform: rotate(90deg); }
+
+  .panel-body-outer {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.35s ease;
+  }
+  .panel-body-outer.open { grid-template-rows: 1fr; }
+  .panel-body-inner { overflow: hidden; }
+
+  #sqlOutput {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--signal);
+    padding: 0 20px 20px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* ---------- Results table ---------- */
+  .results-panel { display: none; }
+  .results-panel.show { display: block; }
+  .results-meta {
+    padding: 14px 20px 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+  }
+  .table-scroll { overflow-x: auto; padding: 16px 20px 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--signal);
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(148, 163, 200, 0.06);
+    color: var(--text-primary);
+    white-space: nowrap;
+    opacity: 0;
+  }
+  tbody tr:hover td { background: rgba(94, 234, 212, 0.03); }
+
+  .empty-state {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  /* ---------- Error ---------- */
+  .error-box {
+    display: none;
+    align-items: flex-start;
+    gap: 10px;
+    background: rgba(240, 119, 107, 0.08);
+    border: 1px solid rgba(240, 119, 107, 0.3);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    font-size: 13.5px;
+    color: #FFC9C2;
+  }
+  .error-box.show { display: flex; }
+  .error-box .dot { color: var(--error); margin-top: 2px; }
+
+  /* ---------- Schema sidebar toggle ---------- */
+  .schema-toggle {
+    position: fixed;
+    top: 28px;
+    right: 28px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    background: var(--ink-panel);
+    border: 1px solid var(--hairline);
+    border-radius: 100px;
+    padding: 9px 16px;
+    cursor: pointer;
+    z-index: 20;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .schema-toggle:hover { color: var(--signal); border-color: var(--signal-dim); }
+
+  .schema-drawer {
+    position: fixed;
+    top: 0; right: 0;
+    height: 100vh;
+    width: 320px;
+    max-width: 88vw;
+    background: var(--ink-panel-2);
+    border-left: 1px solid var(--hairline);
+    padding: 80px 24px 24px;
+    transform: translateX(100%);
+    transition: transform 0.4s ease;
+    z-index: 30;
+    overflow-y: auto;
+  }
+  .schema-drawer.open { transform: translateX(0); }
+  .schema-drawer h3 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--signal);
+    margin: 0 0 20px;
+  }
+  .schema-table { margin-bottom: 22px; }
+  .schema-table .t-name {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+  .schema-table .t-col {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    padding-left: 12px;
+    line-height: 1.8;
+  }
+  .schema-table .t-col .type { color: #5A6690; }
+
+  .backdrop {
+    position: fixed; inset: 0;
+    background: rgba(5, 7, 15, 0.5);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s ease;
+    z-index: 25;
+  }
+  .backdrop.show { opacity: 1; pointer-events: auto; }
+
+  /* ---------- Active DB indicator ---------- */
+
+  /* ---------- Data source card (always visible, not a hidden drawer) ---------- */
+  .data-source {
+    background: var(--ink-panel);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 28px;
+    opacity: 0;
+  }
+  .data-source-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .data-source-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+  .data-source-label .db-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--signal);
+    box-shadow: 0 0 6px 1px var(--signal-dim);
+    flex-shrink: 0;
+  }
+  .data-source.custom .data-source-label .db-dot {
+    background: var(--amber);
+    box-shadow: 0 0 6px 1px rgba(245,166,91,0.4);
+  }
+  .data-source-label .db-name { color: var(--text-primary); }
+
+  .data-source-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .upload-trigger {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: var(--signal);
+    background: rgba(94, 234, 212, 0.08);
+    border: 1px solid var(--signal-dim);
+    border-radius: 100px;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .upload-trigger:hover { background: rgba(94, 234, 212, 0.16); }
+
+  .reset-link {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    display: none;
+  }
+  .reset-link.show { display: inline-block; }
+  .reset-link:hover { color: var(--signal); }
+
+  .dropzone {
+    border: 1px dashed var(--hairline);
+    border-radius: 10px;
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+    margin-top: 14px;
+    display: none;
+  }
+  .dropzone.show { display: block; }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--signal-dim);
+    background: rgba(94, 234, 212, 0.04);
+  }
+  .dropzone .dz-title {
+    font-size: 13.5px;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .dropzone .dz-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  #fileInput { display: none; }
+
+  .upload-status {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-top: 12px;
+    display: none;
+    line-height: 1.5;
+  }
+  .upload-status.show { display: block; }
+  .upload-status.ok { background: rgba(94, 234, 212, 0.08); color: var(--signal); border: 1px solid var(--signal-dim); }
+  .upload-status.err { background: rgba(240, 119, 107, 0.08); color: #FFC9C2; border: 1px solid rgba(240, 119, 107, 0.3); }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 48px 18px 100px; }
+    .query-bar { flex-direction: column; align-items: stretch; padding: 16px; gap: 12px; }
+    #question { padding: 6px 4px; }
+    #askBtn { justify-content: center; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<button class="schema-toggle" id="schemaToggle">Schema ↗</button>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="schema-drawer" id="schemaDrawer">
+  <h3>Available tables</h3>
+  <div id="schemaContent">Loading…</div>
+</div>
+
+<div class="wrap">
+  <div class="eyebrow" id="eyebrow">Signal ready</div>
+  <h1 id="headline">Ask your database <em>in English.</em></h1>
+  <p class="subhead" id="subhead">
+    Type a question the way you'd ask a colleague. It gets translated into SQL,
+    validated, and run against a live sample store — orders, customers, products.
+  </p>
+
+  <div class="data-source" id="dataSource">
+    <div class="data-source-head">
+      <div class="data-source-label">
+        <span class="db-dot"></span>
+        Querying: <span class="db-name" id="dbLabel">Sample database</span>
+      </div>
+      <div class="data-source-actions">
+        <span class="upload-trigger" id="uploadTrigger">Upload your own database</span>
+        <span class="reset-link" id="resetLink">↺ Reset to sample</span>
+      </div>
+    </div>
+    <div class="dropzone" id="dropzone">
+      <div class="dz-title">Drop a file here, or click to browse</div>
+      <div class="dz-sub">.db · .sqlite · .sql · .csv — 25MB max</div>
+    </div>
+    <input type="file" id="fileInput" accept=".db,.sqlite,.sqlite3,.sql,.csv" />
+    <div class="upload-status" id="uploadStatus"></div>
+  </div>
+
+  <div class="query-shell" id="queryShell">
+    <div class="query-bar" id="queryBar">
+      <input type="text" id="question" placeholder="e.g. who are my top 5 customers by spend?" autocomplete="off" />
+      <button id="askBtn">
+        <span class="label">Ask</span>
+        <span class="dots"><span></span><span></span><span></span></span>
+      </button>
+    </div>
+    <div class="examples" id="examples">
+      <div class="example-chip">top 5 customers by spend</div>
+      <div class="example-chip">orders placed this week</div>
+      <div class="example-chip">products low on stock</div>
+      <div class="example-chip">revenue by category</div>
+    </div>
+  </div>
+
+  <div class="pipeline" id="pipeline">
+    <span>question</span><div class="line"></div><span>sql</span><div class="line"></div><span>results</span>
+  </div>
+
+  <div class="error-box" id="errorBox">
+    <span class="dot">✕</span>
+    <span id="errorText"></span>
+  </div>
+
+  <div class="panel" id="sqlPanel">
+    <div class="panel-head" id="sqlPanelHead">
+      <span class="title">Generated query</span>
+      <span class="chevron open" id="sqlChevron">›</span>
+    </div>
+    <div class="panel-body-outer open" id="sqlPanelBody">
+      <div class="panel-body-inner">
+        <div id="sqlOutput"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel results-panel" id="resultsPanel">
+    <div class="results-meta" id="resultsMeta"></div>
+    <div class="table-scroll">
+      <table id="resultsTable">
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.origin;
+
+// ---------- Page load animation ----------
+gsap.to("#eyebrow", { opacity: 1, y: 0, duration: 0.5, delay: 0.1 });
+gsap.to("#headline", { opacity: 1, y: 0, duration: 0.6, delay: 0.15, from: { y: 10 } });
+gsap.fromTo("#headline", { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, delay: 0.15 });
+gsap.fromTo("#subhead", { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, delay: 0.28 });
+gsap.fromTo("#dataSource", { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, delay: 0.34 });
+gsap.fromTo("#queryShell", { scale: 0.97, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.55, delay: 0.42, ease: "back.out(1.4)" });
+gsap.fromTo("#examples", { opacity: 0 }, { opacity: 1, duration: 0.5, delay: 0.6 });
+
+// ---------- Elements ----------
+const questionInput = document.getElementById("question");
+const queryBar = document.getElementById("queryBar");
+const askBtn = document.getElementById("askBtn");
+const askLabel = askBtn.querySelector(".label");
+const askDots = askBtn.querySelector(".dots");
+const pipeline = document.getElementById("pipeline");
+const errorBox = document.getElementById("errorBox");
+const errorText = document.getElementById("errorText");
+const sqlPanel = document.getElementById("sqlPanel");
+const sqlOutput = document.getElementById("sqlOutput");
+const sqlPanelHead = document.getElementById("sqlPanelHead");
+const sqlPanelBody = document.getElementById("sqlPanelBody");
+const sqlChevron = document.getElementById("sqlChevron");
+const resultsPanel = document.getElementById("resultsPanel");
+const resultsMeta = document.getElementById("resultsMeta");
+const tableHead = document.getElementById("tableHead");
+const tableBody = document.getElementById("tableBody");
+
+questionInput.addEventListener("focus", () => queryBar.classList.add("focused"));
+questionInput.addEventListener("blur", () => queryBar.classList.remove("focused"));
+questionInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runQuery(); });
+askBtn.addEventListener("click", runQuery);
+
+document.querySelectorAll(".example-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    questionInput.value = chip.textContent;
+    questionInput.focus();
+    runQuery();
+  });
+});
+
+sqlPanelHead.addEventListener("click", () => {
+  sqlPanelBody.classList.toggle("open");
+  sqlChevron.classList.toggle("open");
+});
+
+// ---------- Schema drawer ----------
+const schemaToggle = document.getElementById("schemaToggle");
+const schemaDrawer = document.getElementById("schemaDrawer");
+const backdrop = document.getElementById("backdrop");
+const schemaContent = document.getElementById("schemaContent");
+let schemaLoaded = false;
+
+schemaToggle.addEventListener("click", () => {
+  schemaDrawer.classList.toggle("open");
+  backdrop.classList.toggle("show");
+  if (!schemaLoaded) loadSchema();
+});
+backdrop.addEventListener("click", () => {
+  schemaDrawer.classList.remove("open");
+  backdrop.classList.remove("show");
+});
+
+function renderSchemaInto(container, tables) {
+  container.innerHTML = "";
+  Object.entries(tables).forEach(([tableName, info]) => {
+    const div = document.createElement("div");
+    div.className = "schema-table";
+    const cols = info.columns.map(c => `<div class="t-col">${c.name} <span class="type">${c.type}${c.pk ? ' · pk' : ''}</span></div>`).join("");
+    div.innerHTML = `<div class="t-name">${tableName}</div>${cols}`;
+    container.appendChild(div);
+  });
+}
+
+async function loadSchema() {
+  try {
+    const res = await fetch(`${API_BASE}/api/schema`);
+    const data = await res.json();
+    renderSchemaInto(schemaContent, data.tables);
+    updateDbIndicator(data);
+    schemaLoaded = true;
+  } catch (e) {
+    schemaContent.innerHTML = `<div style="color:var(--error); font-size:13px;">Could not load schema. Is the backend running?</div>`;
+  }
+}
+
+// ---------- Data source card (always visible) ----------
+const dataSource = document.getElementById("dataSource");
+const dbLabel = document.getElementById("dbLabel");
+const uploadTrigger = document.getElementById("uploadTrigger");
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const uploadStatus = document.getElementById("uploadStatus");
+const resetLink = document.getElementById("resetLink");
+
+function updateDbIndicator(data) {
+  dbLabel.textContent = data.active_db;
+  dataSource.classList.toggle("custom", !data.is_sample);
+  resetLink.classList.toggle("show", !data.is_sample);
+}
+
+async function refreshActiveSchema() {
+  try {
+    const res = await fetch(`${API_BASE}/api/schema`);
+    const data = await res.json();
+    updateDbIndicator(data);
+  } catch (e) {
+    dbLabel.textContent = "Could not reach backend";
+  }
+}
+
+uploadTrigger.addEventListener("click", () => {
+  dropzone.classList.toggle("show");
+});
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", () => {
+  if (fileInput.files.length) uploadFile(fileInput.files[0]);
+});
+
+function showUploadStatus(msg, ok) {
+  uploadStatus.textContent = msg;
+  uploadStatus.className = "upload-status show " + (ok ? "ok" : "err");
+}
+
+async function uploadFile(file) {
+  showUploadStatus(`Uploading ${file.name}…`, true);
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/upload`, { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) {
+      showUploadStatus(data.detail || "Upload failed.", false);
+      return;
+    }
+    showUploadStatus(`Now querying: ${data.active_db}`, true);
+    updateDbIndicator(data);
+    dropzone.classList.remove("show");
+    // Clear previous results since the schema changed underneath them
+    resultsPanel.classList.remove("show");
+    sqlPanel.classList.remove("show");
+    pipeline.classList.remove("show");
+    hideError();
+    if (schemaLoaded) loadSchema();
+  } catch (e) {
+    showUploadStatus("Could not reach the backend.", false);
+  }
+  fileInput.value = "";
+}
+
+resetLink.addEventListener("click", async () => {
+  showUploadStatus("Resetting to sample database…", true);
+  try {
+    const res = await fetch(`${API_BASE}/api/reset`, { method: "POST" });
+    const data = await res.json();
+    showUploadStatus("Back to the sample database.", true);
+    updateDbIndicator(data);
+    resultsPanel.classList.remove("show");
+    sqlPanel.classList.remove("show");
+    pipeline.classList.remove("show");
+    hideError();
+    if (schemaLoaded) loadSchema();
+  } catch (e) {
+    showUploadStatus("Could not reach the backend.", false);
+  }
+});
+
+refreshActiveSchema();
+
+// ---------- Query flow ----------
+async function runQuery() {
+  const question = questionInput.value.trim();
+  if (!question) {
+    triggerShake();
+    return;
+  }
+
+  setLoading(true);
+  hideError();
+
+  try {
+    const res = await fetch(`${API_BASE}/api/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    const data = await res.json();
+    setLoading(false);
+
+    if (data.error) {
+      showError(data.error);
+      if (data.sql) revealSql(data.sql);
+      else hidePipelineOutputs();
+      return;
+    }
+
+    showPipeline();
+    revealSql(data.sql);
+    revealResults(data.columns, data.rows);
+  } catch (e) {
+    setLoading(false);
+    showError("Couldn't reach the backend. Make sure the FastAPI server is running.");
+  }
+}
+
+function setLoading(isLoading) {
+  askBtn.disabled = isLoading;
+  askLabel.classList.toggle("hidden", isLoading);
+  askDots.classList.toggle("active", isLoading);
+}
+
+function triggerShake() {
+  queryBar.classList.add("shake");
+  setTimeout(() => queryBar.classList.remove("shake"), 450);
+}
+
+function showError(msg) {
+  errorText.textContent = msg;
+  errorBox.classList.add("show");
+  triggerShake();
+}
+function hideError() {
+  errorBox.classList.remove("show");
+}
+
+function showPipeline() {
+  pipeline.classList.add("show");
+}
+
+function hidePipelineOutputs() {
+  resultsPanel.classList.remove("show");
+}
+
+function revealSql(sql) {
+  sqlPanel.classList.add("show");
+  sqlPanelBody.classList.add("open");
+  sqlChevron.classList.add("open");
+  sqlOutput.textContent = "";
+  let i = 0;
+  const speed = Math.max(4, Math.min(18, Math.floor(600 / sql.length)));
+  function typeChar() {
+    if (i < sql.length) {
+      sqlOutput.textContent += sql[i];
+      i++;
+      setTimeout(typeChar, speed);
+    }
+  }
+  typeChar();
+}
+
+function revealResults(columns, rows) {
+  resultsPanel.classList.add("show");
+  resultsMeta.textContent = `${rows.length} row${rows.length === 1 ? "" : "s"} returned`;
+
+  tableHead.innerHTML = "";
+  columns.forEach(col => {
+    const th = document.createElement("th");
+    th.textContent = col;
+    tableHead.appendChild(th);
+  });
+
+  tableBody.innerHTML = "";
+  if (rows.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = columns.length || 1;
+    td.className = "empty-state";
+    td.textContent = "No rows matched this question.";
+    tr.appendChild(td);
+    tableBody.appendChild(tr);
+    return;
+  }
+
+  const cellEls = [];
+  rows.forEach(row => {
+    const tr = document.createElement("tr");
+    columns.forEach(col => {
+      const td = document.createElement("td");
+      td.textContent = row[col];
+      tr.appendChild(td);
+      cellEls.push(td);
+    });
+    tableBody.appendChild(tr);
+  });
+
+  gsap.fromTo(cellEls,
+    { opacity: 0, y: 10 },
+    { opacity: 1, y: 0, duration: 0.35, stagger: 0.012, ease: "power2.out" }
+  );
+}
+</script>
+</body>
+</html>
