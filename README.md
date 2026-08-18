@@ -1,3 +1,13 @@
+---
+title: Ask Your Database
+emoji: 💬
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Ask Your Database
 
 Type a plain English question, get back the SQL that answers it and the live

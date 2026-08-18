@@ -1,4 +1,9 @@
 import os
+import sys
+
+# Ensure backend directory is on sys.path regardless of execution root
+sys.path.insert(0, os.path.dirname(__file__))
+
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles

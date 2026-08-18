@@ -1,0 +1,15 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment files
+.env
+.env.*
+
+# Uploaded & local databases
+backend/uploaded_dbs/*.db
+backend/app.db
+
+# OS files
+.DS_Store
