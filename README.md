@@ -32,7 +32,7 @@ results — running against a seeded sample e-commerce SQLite database
 hardcoded schema).
 2. Your question + the schema + a few example question→SQL pairs are sent to
 an LLM (Groq, Llama 3.1) with strict rules: SELECT-only, no invented
-columns, 100-row default limit.
+columns, and a 100-row default limit.
 3. The generated SQL is validated with `sqlglot` — it's rejected if it isn't
 a SELECT, if it references tables/columns that don't exist, or if it
 contains any write/DDL statement (including ones smuggled inside a CTE or
