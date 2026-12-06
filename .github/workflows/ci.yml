@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build image
-        run: docker build --tag ask-your-db:ci .
+        run: docker build --pull --tag ask-your-db:ci .
       - name: Test SQL validation and execution
         run: |
           docker run --rm \
