@@ -10,7 +10,7 @@ pinned: false
 
 # Ask Your Database
 
-[![Tests](https://github.com/Krishna02213/ask-your-db/actions/workflows/tests.yml/badge.svg)](https://github.com/Krishna02213/ask-your-db/actions/workflows/tests.yml)
+[![Container CI](https://github.com/Krishna02213/ask-your-db/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishna02213/ask-your-db/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Type a plain English question, get back the SQL that answers it and the live
@@ -105,19 +105,21 @@ concurrent multi-tenant use.
 
 ## Testing
 
-The safety-critical piece of this project is `validate_sql()` — the layer
-that stands between whatever the LLM generates and the actual database. It's
-covered by a test suite that checks both the queries that should pass and,
-more importantly, the ones that must be rejected: `DROP`/`DELETE`/`UPDATE`
-statements, writes smuggled inside a CTE, stacked statements after a
-semicolon, and references to tables/columns that don't exist in the schema.
+Run the SQL validation and execution tests from the repository root. The
+tests use the seeded SQLite database and do not need a Groq API key.
 
-```
-pip install pytest
-pytest tests/ -v
+```bash
+python -m pip install -r backend/requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-Tests run automatically on every push via GitHub Actions (see badge above).
+## CI and container publishing
+
+GitHub Actions builds the Docker image on pull requests and pushes to `main`.
+It runs the tests inside the image, smoke-tests the web UI and SQLite schema
+endpoint, and fails on fixable high or critical vulnerabilities reported by
+Trivy. Successful pushes to `main` publish that same image to
+`ghcr.io/krishna02213/ask-your-db:<commit-sha>`.
 
 ## Project structure
 
