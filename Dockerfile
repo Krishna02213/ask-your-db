@@ -1,5 +1,7 @@
 FROM python:3.11-slim
 
+LABEL org.opencontainers.image.source="https://github.com/Krishna02213/ask-your-db"
+
 # Apply Debian fixes and remove unused system Python build tooling.
 RUN apt-get update \
     && apt-get upgrade -y \
