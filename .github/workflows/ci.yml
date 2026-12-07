@@ -1,0 +1,77 @@
+name: Container CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test and scan container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --pull --tag ask-your-db:ci .
+      - name: Test SQL validation and execution
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=${GITHUB_WORKSPACE}/tests,target=/tests,readonly" \
+            ask-your-db:ci python -B -m unittest discover -s /tests -v
+      - name: Smoke-test the app and seeded database
+        run: |
+          docker run --detach --name ask-your-db-ci --publish 127.0.0.1:7860:7860 ask-your-db:ci
+          curl --fail --silent --show-error --retry 15 --retry-all-errors \
+            --retry-delay 2 --max-time 5 http://127.0.0.1:7860/ --output /dev/null
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:7860/api/schema |
+            jq --exit-status '.is_sample and (.tables | has("orders") and has("customers"))'
+      - name: Show app logs on failure
+        if: failure()
+        run: docker logs ask-your-db-ci || true
+      - name: Scan for fixable high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ask-your-db:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Save verified image
+        if: github.event_name == 'push'
+        run: docker save ask-your-db:ci | gzip > image.tar.gz
+      - name: Upload verified image
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-image
+          path: image.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish to GHCR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: verified-image
+      - name: Publish commit-tagged image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          docker load --input image.tar.gz
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag ask-your-db:ci "$image"
+          docker push "$image"

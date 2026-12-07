@@ -1,5 +1,11 @@
 FROM python:3.11-slim
 
+# Apply Debian fixes and remove unused system Python build tooling.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes setuptools wheel
+
 # Create non-root user with UID 1000 (standard for Hugging Face Spaces)
 RUN useradd -m -u 1000 user
 USER user
